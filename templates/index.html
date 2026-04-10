@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image to PDF Converter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+  <!-- Three.js for the 3D rotating PDF icon in the header -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<!-- ── 3D Canvas header ──────────────────────────────────── -->
+<div id="three-header" style="width:120px;height:120px;margin:0 auto 1rem;"></div>
+
+<header>
+  <h1>Image to PDF</h1>
+  <p>Upload images, arrange them, and download a ready PDF — free up to 15 images.</p>
+</header>
+
+<main>
+  <div class="card">
+
+    <!-- Drop zone -->
+    <div id="drop-zone">
+      <input type="file" id="file-input" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" />
+      <div class="drop-icon">
+        <!-- upload icon -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="#5048c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 16 12 12 8 16"></polyline>
+          <line x1="12" y1="12" x2="12" y2="21"></line>
+          <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>
+        </svg>
+      </div>
+      <h2>Drop images here or click to browse</h2>
+      <p>PNG, JPG, WEBP, GIF, BMP · Free tier: up to 15 images</p>
+      <div class="limit-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        Free plan: 15 images max
+      </div>
+    </div>
+
+    <!-- Counter bar -->
+    <div id="counter-bar">
+      <span>
+        <span class="count-dot" id="count-dot"></span>
+        <span class="count-num" id="count-num">0</span> image(s) selected
+      </span>
+      <span id="count-limit-text" style="font-size:12px;color:var(--text-muted);">0 / 15 free slots used</span>
+    </div>
+
+    <!-- Preview grid -->
+    <div id="preview-grid"></div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button class="btn-ghost" id="clear-btn" onclick="clearAll()" style="display:none;">Clear all</button>
+      <button class="btn-primary" id="convert-btn" disabled onclick="convertToPDF()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+        </svg>
+        <span id="btn-label">Convert to PDF</span>
+        <div id="loading-bar"><div id="loading-bar-fill"></div></div>
+      </button>
+    </div>
+
+  </div>
+</main>
+
+<!-- ── Toast ─────────────────────────────────────────────── -->
+<div id="toast"></div>
+
+<!-- ── Premium dialog overlay ────────────────────────────── -->
+<div id="overlay" onclick="closeDialog(event)">
+  <div id="premium-dialog">
+    <div class="dialog-icon">
+      <!-- crown / star icon -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ba7517" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+      </svg>
+    </div>
+    <h2>Upgrade to Premium</h2>
+    <p>You've reached the <strong>15-image limit</strong> for the free plan. Unlock unlimited conversions and more with Premium.</p>
+    <ul class="perks">
+      <li>
+        <span class="perk-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+        Unlimited images per PDF
+      </li>
+      <li>
+        <span class="perk-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+        Custom page sizes & orientation
+      </li>
+      <li>
+        <span class="perk-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+        Password-protected PDFs
+      </li>
+      <li>
+        <span class="perk-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </span>
+        Priority conversion speed
+      </li>
+    </ul>
+    <div class="dialog-actions">
+      <button class="btn-upgrade" onclick="showToast('Redirecting to checkout…')">Upgrade Now — $4.99 / mo</button>
+      <button class="btn-close-dialog" onclick="closeDialog()">Maybe later</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Scripts ────────────────────────────────────────────── -->
+<script>
+/* ──────────────────────────── Three.js 3D PDF icon ──── */
+(function () {
+  const container = document.getElementById('three-header');
+  const W = 120, H = 120;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(W, H);
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 100);
+  camera.position.set(0, 0, 5);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+  dirLight.position.set(4, 6, 4);
+  scene.add(dirLight);
+
+  const bodyGeo = new THREE.BoxGeometry(1.4, 1.8, 0.12);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  scene.add(body);
+
+  const cornerShape = new THREE.Shape();
+  cornerShape.moveTo(0, 0);
+  cornerShape.lineTo(0.38, 0);
+  cornerShape.lineTo(0, -0.38);
+  cornerShape.closePath();
+
+  const cornerGeo = new THREE.ExtrudeGeometry(cornerShape, { depth: 0.13, bevelEnabled: false });
+  const cornerMat = new THREE.MeshStandardMaterial({ color: 0x5048c8 });
+  const corner = new THREE.Mesh(cornerGeo, cornerMat);
+  corner.position.set(0.7, 0.9, 0);
+  scene.add(corner);
+
+  const stripeGeo = new THREE.BoxGeometry(0.9, 0.06, 0.14);
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe24b4a });
+
+  [-0.2, 0.1, 0.4].forEach(y => {
+    const s = new THREE.Mesh(stripeGeo, stripeMat);
+    s.position.set(-0.12, y, 0);
+    scene.add(s);
+  });
+
+  const planeGeo = new THREE.PlaneGeometry(1.45, 1.85);
+  const planeMat = new THREE.MeshStandardMaterial({ color: 0x5048c8 });
+  const plane = new THREE.Mesh(planeGeo, planeMat);
+  plane.position.set(0.10, -0.10, -0.20);
+  scene.add(plane);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    body.rotation.y += 0.012;
+    corner.rotation.y = body.rotation.y;
+    plane.rotation.y = body.rotation.y;
+    scene.children.forEach(c => { if (c.isMesh) c.rotation.y = body.rotation.y; });
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ──────────────────────────── App state ───────────────── */
+const FREE_LIMIT = 15;
+let selectedFiles = [];
+
+const dropZone    = document.getElementById('drop-zone');
+const fileInput   = document.getElementById('file-input');
+const previewGrid = document.getElementById('preview-grid');
+const counterBar  = document.getElementById('counter-bar');
+const countNum    = document.getElementById('count-num');
+const countDot    = document.getElementById('count-dot');
+const countLimit  = document.getElementById('count-limit-text');
+const convertBtn  = document.getElementById('convert-btn');
+const btnLabel    = document.getElementById('btn-label');
+const loadingBar  = document.getElementById('loading-bar');
+const clearBtn    = document.getElementById('clear-btn');
+const overlay     = document.getElementById('overlay');
+
+/* drag & drop */
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  addFiles(e.dataTransfer.files);
+});
+
+fileInput.addEventListener('change', () => {
+  addFiles(fileInput.files);
+  fileInput.value = '';
+});
+
+function addFiles(fileList) {
+  const incoming = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  const newTotal = selectedFiles.length + incoming.length;
+
+  if (newTotal > FREE_LIMIT) {
+    const allowed = incoming.slice(0, FREE_LIMIT - selectedFiles.length);
+    allowed.forEach(pushFile);
+    updateUI();
+    showPremiumDialog();
+    return;
+  }
+
+  incoming.forEach(pushFile);
+  updateUI();
+}
+
+function pushFile(file) {
+  const url = URL.createObjectURL(file);
+  selectedFiles.push({ file, url });
+}
+
+function removeFile(index) {
+  URL.revokeObjectURL(selectedFiles[index].url);
+  selectedFiles.splice(index, 1);
+  updateUI();
+}
+
+function clearAll() {
+  selectedFiles.forEach(f => URL.revokeObjectURL(f.url));
+  selectedFiles = [];
+  updateUI();
+}
+
+function updateUI() {
+  const n = selectedFiles.length;
+
+  if (n > 0) {
+    counterBar.classList.add('visible');
+    countNum.textContent = n;
+    countLimit.textContent = `${n} / ${FREE_LIMIT} free slots used`;
+  } else {
+    counterBar.classList.remove('visible');
+  }
+
+  previewGrid.innerHTML = '';
+
+  selectedFiles.forEach(({ url }, i) => {
+    const item = document.createElement('div');
+    item.className = 'preview-item';
+    item.innerHTML = `
+      <img src="${url}" />
+      <span class="order-badge">${i + 1}</span>
+      <button class="remove-btn" onclick="removeFile(${i})">✕</button>
+    `;
+    previewGrid.appendChild(item);
+  });
+
+  convertBtn.disabled = n === 0;
+  clearBtn.style.display = n > 0 ? 'block' : 'none';
+}
+
+/* ──────────────────────────── FIXED CONVERT FUNCTION ───────────────── */
+async function convertToPDF() {
+  if (selectedFiles.length === 0) return;
+
+  if (selectedFiles.length > FREE_LIMIT) {
+    showPremiumDialog();
+    return;
+  }
+
+  setLoading(true);
+
+  const formData = new FormData();
+  selectedFiles.forEach(({ file }) => {
+    formData.append('images', file);
+  });
+
+  try {
+    // ✅ FIXED LINE (IMPORTANT)
+    const res = await fetch('/convert', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+
+      if (json.error === 'limit_exceeded') {
+        showPremiumDialog();
+      } else {
+        showToast(json.error || 'Conversion failed');
+      }
+      return;
+    }
+
+    const blob = await res.blob();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'converted.pdf';
+    link.click();
+
+    showToast('PDF downloaded successfully!');
+  } catch (err) {
+    showToast('Server not running. Run python app.py');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(on) {
+  convertBtn.disabled = on;
+  btnLabel.style.display = on ? 'none' : 'inline';
+  loadingBar.style.display = on ? 'block' : 'none';
+}
+
+/* ──────────────────────────── Premium dialog ───────────────── */
+function showPremiumDialog() {
+  overlay.classList.add('show');
+}
+
+function closeDialog(e) {
+  if (!e || e.target === overlay) {
+    overlay.classList.remove('show');
+  }
+}
+
+/* ──────────────────────────── Toast ───────────────── */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
